@@ -1,6 +1,6 @@
 
 [versions]
-springBoot = "4.2.0"
+springBoot = "4.0.10"
 springAi = "2.1.0"
 jmockit = "1.50"
 shadow = "9.6.1"
@@ -19,6 +19,8 @@ jmockit = { group = "org.jmockit", name = "jmockit", version.ref = "jmockit" }
 spring-boot-starter-test = { group = "org.springframework.boot", name = "spring-boot-starter-test", version.ref = "springBoot" }
 spring-boot-starter-webmvc-test = { group = "org.springframework.boot", name = "spring-boot-starter-webmvc-test", version.ref = "springBoot" }
 spring-boot-starter-data-redis = { group = "org.springframework.boot", name = "spring-boot-starter-data-redis", version.ref = "springBoot" }
+# Keep the published GenAI fallback fixed when CI overrides springBoot.
+spring-boot-starter-restclient = { group = "org.springframework.boot", name = "spring-boot-starter-restclient", version = { prefer = "4.0.10" } }
 spring-boot = { group = "org.springframework.boot", name = "spring-boot", version.ref = "springBoot" }
 spring-boot-autoconfigure = { group = "org.springframework.boot", name = "spring-boot-autoconfigure", version.ref = "springBoot" }
 spring-ai-openai = { group = "org.springframework.ai", name = "spring-ai-openai", version.ref = "springAi" }

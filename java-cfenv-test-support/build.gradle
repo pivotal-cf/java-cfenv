@@ -3,6 +3,7 @@ plugins {
 }
 
 description = 'Java CF Env Test Support Library'
+ext.allowPublishedBootDependencies = true
 
 dependencies {
     api platform(libs.spring.boot.dependencies)
