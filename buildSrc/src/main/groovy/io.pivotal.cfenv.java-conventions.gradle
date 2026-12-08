@@ -1,3 +1,6 @@
+import groovy.json.JsonSlurper
+import groovy.xml.XmlSlurper
+
 import java.util.concurrent.ConcurrentHashMap
 
 plugins {
@@ -7,6 +10,8 @@ plugins {
 }
 
 ext {
+    allowPublishedBootDependencies = false
+    preferredBootRuntimeDependency = null
     javadocLinks = [
             "https://docs.oracle.com/javase/17/docs/api/",
             "https://docs.spring.io/spring-framework/docs/current/javadoc-api/"
@@ -178,10 +183,56 @@ publishing {
                         fromResolutionOf('testFixturesRuntimeClasspath')
                     }
                 }
-                usage('java-runtime') {
-                    fromResolutionResult()
+            }
+            afterEvaluate {
+                // Resolved version mapping would publish the preferred runtime version as a requirement.
+                if (!preferredBootRuntimeDependency) {
+                    versionMapping {
+                        usage('java-runtime') { fromResolutionResult() }
+                    }
                 }
             }
         }
+    }
+}
+
+afterEvaluate {
+    if (!allowPublishedBootDependencies && tasks.named('publishMavenJavaPublicationToMavenRepository').get().enabled) {
+        def metadataFile = tasks.named('generateMetadataFileForMavenJavaPublication').flatMap { it.outputFile }
+        def pomFile = tasks.named('generatePomFileForMavenJavaPublication').map { it.destination }
+        def stamp = layout.buildDirectory.file('verifyBootPublication/passed.txt')
+        def verification = tasks.register('verifyBootPublication') {
+            inputs.files(metadataFile, pomFile)
+            inputs.property('preferredBootRuntimeDependency', preferredBootRuntimeDependency ?: '')
+            outputs.file(stamp)
+
+            doLast {
+                def metadata = new JsonSlurper().parse(metadataFile.get().asFile)
+                def pom = new XmlSlurper().parse(pomFile.get())
+                def invalidGradleDependency = metadata.variants.findAll { !it.name.startsWith('testFixtures') }.any { variant ->
+                    def dependencies = variant.dependencies ?: []
+                    def constraints = variant.dependencyConstraints ?: []
+                    constraints.any { it.group == 'org.springframework.boot' } || dependencies.any { dependency ->
+                        dependency.group == 'org.springframework.boot' &&
+                                !(variant.name == 'runtimeElements' && dependency.module == preferredBootRuntimeDependency &&
+                                  dependency.version?.keySet() == ['prefers'] as Set && dependency.version.prefers)
+                    }
+                }
+                def invalidMavenDependency = pom.dependencyManagement.dependencies.dependency.any {
+                    it.groupId.text() == 'org.springframework.boot'
+                } || pom.dependencies.dependency.any {
+                    it.groupId.text() == 'org.springframework.boot' && it.optional.text() != 'true' &&
+                            !(it.artifactId.text() == preferredBootRuntimeDependency && it.scope.text() == 'runtime')
+                }
+                if (invalidGradleDependency || invalidMavenDependency) {
+                    throw new GradleException("${project.name} must let the application manage its Spring Boot dependencies")
+                }
+
+                def output = stamp.get().asFile
+                output.parentFile.mkdirs()
+                output.text = 'passed\n'
+            }
+        }
+        tasks.named('check') { dependsOn verification }
     }
 }
