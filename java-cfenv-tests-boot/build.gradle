@@ -9,16 +9,47 @@ publishMavenJavaPublicationToMavenRepository.enabled = false
 description = 'Java CF Env Spring Boot 3 specific tests'
 
 dependencies {
+    testImplementation platform(libs.spring.boot.dependencies)
     testImplementation project(':java-cfenv-boot')
 
     testImplementation libs.spring.boot.starter.test
     testImplementation libs.spring.boot.starter.data.redis
     testImplementation libs.embedded.redis
-
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-tasks.withType(Test) {
+def consumerRepository = layout.buildDirectory.dir('consumer-test-repository')
+def testRepository = publishing.repositories.named('maven') {
+    url = consumerRepository
+}
+def consumerArtifacts = ['java-cfenv', 'java-cfenv-jdbc', 'java-cfenv-boot', 'java-cfenv-boot-tanzu-genai'].collect { name ->
+    def module = evaluationDependsOn(":$name")
+    module.tasks.register('publishConsumerTestArtifact', PublishToMavenRepository) {
+        publication = module.publishing.publications.mavenJava
+        repository = testRepository.get()
+    }
+}
+
+testing {
+    suites {
+        consumerTest(JvmTestSuite) {
+            useJUnitJupiter()
+            dependencies {
+                implementation project.dependencies.gradleTestKit()
+            }
+        }
+    }
+}
+
+tasks.named('consumerTest') {
+    dependsOn consumerArtifacts
+    inputs.dir(consumerRepository)
+    systemProperty 'cfenv.consumerRepository', consumerRepository.get().asFile.absolutePath
+    systemProperty 'cfenv.version', project.version
+}
+tasks.named('check') { dependsOn tasks.named('consumerTest') }
+
+tasks.named('test') {
     def vcapServicesAsJson = JsonOutput.toJson(
             ["p-redis": [
                     [

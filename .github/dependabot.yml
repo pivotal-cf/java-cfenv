@@ -12,6 +12,9 @@ updates:
     ignore:
       - dependency-name: "*"
         versions: [ "*-SNAPSHOT" ]
+      # Spring Boot 4.0 is the minimum supported line. Add new Boot minor lines to the CI matrix manually.
+      - dependency-name: "org.springframework.boot:*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - target-branch: "3.x"
     package-ecosystem: "gradle"

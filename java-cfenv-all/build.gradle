@@ -13,9 +13,9 @@ plugins {
 description = 'java-cfenv-all, contains all java-cfenv modules in a convenient uberjar - to be used with CF Java Buildpack'
 
 dependencies {
-    api libs.spring.boot
     api project(':java-cfenv-boot-pivotal-scs')
     api project(':java-cfenv-boot-pivotal-sso')
+    compileOnly libs.spring.boot
     testImplementation libs.spring.boot.starter.test
 
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

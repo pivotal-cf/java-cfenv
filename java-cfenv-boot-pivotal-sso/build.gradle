@@ -6,6 +6,7 @@ description = 'Java CF Env Pivotal Single Sign On'
 
 dependencies {
     api project(':java-cfenv-boot')
+    compileOnly libs.spring.boot
 
     testImplementation project(':java-cfenv-test-support')
     testImplementation libs.jmockit
