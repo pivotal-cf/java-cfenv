@@ -1,3 +1,6 @@
+import groovy.json.JsonSlurper
+import groovy.xml.XmlSlurper
+
 import java.util.concurrent.ConcurrentHashMap
 
 plugins {
@@ -7,6 +10,7 @@ plugins {
 }
 
 ext {
+    allowPublishedBootDependencies = false
     javadocLinks = [
             "https://docs.oracle.com/javase/17/docs/api/",
             "https://docs.spring.io/spring-framework/docs/current/javadoc-api/"
@@ -183,5 +187,35 @@ publishing {
                 }
             }
         }
+    }
+}
+
+afterEvaluate {
+    if (!allowPublishedBootDependencies && tasks.named('publishMavenJavaPublicationToMavenRepository').get().enabled) {
+        def metadataFile = tasks.named('generateMetadataFileForMavenJavaPublication').flatMap { it.outputFile }
+        def pomFile = tasks.named('generatePomFileForMavenJavaPublication').map { it.destination }
+        def stamp = layout.buildDirectory.file('verifyBootPublication/passed.txt')
+        def verification = tasks.register('verifyBootPublication') {
+            inputs.files(metadataFile, pomFile)
+            outputs.file(stamp)
+
+            doLast {
+                def metadata = new JsonSlurper().parse(metadataFile.get().asFile)
+                def pom = new XmlSlurper().parse(pomFile.get())
+                def gradleGroups = metadata.variants.findAll { !it.name.startsWith('testFixtures') }.collectMany { variant ->
+                    ((variant.dependencies ?: []) + (variant.dependencyConstraints ?: [])).collect { it.group }
+                }
+                def mavenGroups = pom.dependencies.dependency.findAll { it.optional.text() != 'true' }.groupId*.text() +
+                        pom.dependencyManagement.dependencies.dependency.groupId*.text()
+                if ('org.springframework.boot' in gradleGroups || 'org.springframework.boot' in mavenGroups) {
+                    throw new GradleException("${project.name} must let the application manage its Spring Boot dependencies")
+                }
+
+                def output = stamp.get().asFile
+                output.parentFile.mkdirs()
+                output.text = 'passed\n'
+            }
+        }
+        tasks.named('check') { dependsOn verification }
     }
 }

@@ -5,11 +5,11 @@ plugins {
 description = 'Java CF Env Boot Support'
 
 dependencies {
-    api platform(libs.spring.boot.dependencies)
     api project(':java-cfenv')
     api project(':java-cfenv-jdbc')
-    api libs.spring.boot
+    compileOnly libs.spring.boot
 
+    testImplementation libs.spring.boot.starter.test
     testImplementation testFixtures(project(':java-cfenv'))
     testImplementation project(':java-cfenv-test-support')
     testImplementation libs.jmockit

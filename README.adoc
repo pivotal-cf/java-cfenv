@@ -21,6 +21,9 @@ The https://spring.io/blog/2019/02/15/introducing-java-cfenv-a-new-library-for-a
 
 == Dependency Info
 
+Add `java-cfenv-boot` to an application that already declares its Spring Boot dependencies.
+The application selects the Spring Boot version.
+
 You can access the stable release from maven central using the coordinates
 
 === Maven
